@@ -10,3 +10,5 @@ Route::get('/', function () {
 
 // Ensure your route looks like this:
 Route::get('/dashboard', [DeviceController::class, 'index']);
+Route::get('/devices/create', [DeviceController::class, 'create']);
+Route::post('/devices', [DeviceController::class, 'store']);
