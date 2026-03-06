@@ -33,6 +33,7 @@
                         <th class="px-6 py-4">Device Type</th>
                         <th class="px-6 py-4">Assigned Location</th>
                         <th class="px-6 py-4 text-center">Current Status</th>
+                        <th class="px-6 py-4">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="text-gray-700 divide-y divide-gray-200">
@@ -45,6 +46,15 @@
                             <span class="inline-block px-3 py-1 rounded-full text-xs font-bold {{ $device->status == 'functional' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' }}">
                                 {{ strtoupper($device->status) }}
                             </span>
+                        </td>
+                        <td class="px-6 py-4 flex items-center space-x-4">
+                            <a href="/devices/{{ $device->id }}/edit" class="text-blue-600 hover:text-blue-900 font-bold">Edit</a>
+
+                            <form action="/devices/{{ $device->id }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this device?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="text-red-600 hover:text-red-900 font-bold">Delete</button>
+                            </form>
                         </td>
                     </tr>
                     @empty

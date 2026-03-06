@@ -12,3 +12,6 @@ Route::get('/', function () {
 Route::get('/dashboard', [DeviceController::class, 'index']);
 Route::get('/devices/create', [DeviceController::class, 'create']);
 Route::post('/devices', [DeviceController::class, 'store']);
+Route::get('/devices/{device}/edit', [DeviceController::class, 'edit']);
+Route::put('/devices/{device}', [DeviceController::class, 'update']);
+Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
