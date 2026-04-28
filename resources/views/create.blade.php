@@ -18,6 +18,7 @@
                 <select name="type" class="w-full border p-2 rounded">
                     <option value="Learner Tablet">Learner Tablet</option>
                     <option value="Teacher Laptop">Teacher Laptop</option>
+                    <option value="Desktop Computer">Desktop Computer</option>
                     <option value="Projector">Projector</option>
                 </select>
             </div>
