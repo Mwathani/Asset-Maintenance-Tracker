@@ -38,3 +38,28 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
         run: php artisan test
+
+# ... (Keep your existing test-and-lint job above) ...
+
+  # ADD THIS JOB BELOW YOUR TESTING STEPS
+  build-and-push:
+    needs: test-and-lint 
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and Push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          # THIS IS WHERE YOUR REPO NAME GOES:
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/dlp-asset-system:latest
