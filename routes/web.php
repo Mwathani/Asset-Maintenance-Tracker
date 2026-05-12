@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DeviceController;
 use Illuminate\Support\Facades\Route;
 
-use App\Http\Controllers\ProfileController; // Add this import at the top
+Route::get('/', function () {
+    return view('welcome');
+});
 
 Route::middleware(['auth'])->group(function () {
     // Your DLP Routes
