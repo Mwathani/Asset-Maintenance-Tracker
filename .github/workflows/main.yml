@@ -37,11 +37,9 @@ jobs:
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
+          APP_KEY: base64:WhPNDloUOtDxWc1Enl0t18BaJYPqnNM73YTPWOrMuZM=
         run: php artisan test
 
-# ... (Keep your existing test-and-lint job above) ...
-
-  # ADD THIS JOB BELOW YOUR TESTING STEPS
   build-and-push:
     needs: test-and-lint 
     runs-on: ubuntu-latest
