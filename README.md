@@ -560,5 +560,7 @@ Built during DLP Internship as a solution to digitize asset tracking for school 
 
 **Last Updated:** May 12, 2026  
 **Repository:** [Mwathani/Asset-Maintenance-Tracker](https://github.com/Mwathani/Asset-Maintenance-Tracker)  
+
+[![Laravel CI-CD Pipeline](https://github.com/Mwathani/Asset-Maintenance-Tracker/actions/workflows/main.yml/badge.svg)](https://github.com/Mwathani/Asset-Maintenance-Tracker/actions/workflows/main.yml)
 **Framework Version:** Laravel 12  
 **PHP Version:** 8.2+
