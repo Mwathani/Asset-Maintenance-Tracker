@@ -503,6 +503,22 @@ This project includes detailed Laravel documentation in `LARAVELNOTES.md` coveri
 - Best practices for AI-assisted development
 
 Review `LARAVELNOTES.md` for deeper understanding of the framework.
+## 🏗️ Monitoring & Observability Architecture
+
+To ensure high availability for the **Asset Maintenance Tracker**, I implemented a containerized monitoring stack that follows **SRE (Site Reliability Engineering)** principles for observability and automated alerting.
+
+![Monitoring Stack Architecture](watermarked_img_14534035129135152751.png)
+
+### 🧩 Core Components
+*   **Data Ingestion (Prometheus)**: Functions as the time-series database engine, configured to pull health metrics from the backend using PromQL queries such as `up == 0`.
+*   **Orchestration (Docker Compose)**: The entire stack is containerized to ensure consistent environment behavior. I utilized custom `compose.yaml` configurations to optimize resource usage for 4GB RAM environments.
+*   **Visualization & Alerting (Grafana)**:
+    *   **Reduce Logic**: Converts raw time-series data into actionable status points.
+    *   **Threshold Triggers**: Implements critical alerting logic (`IS BELOW 1`) to detect system downtime instantly.
+    *   **Notification Pipeline**: Designed for real-time updates via Telegram or Email to ensure rapid incident response.
+
+### 🛡️ Resilience & Scaling
+This architecture was specifically designed to solve institutional gaps in system uptime monitoring within educational environments. By decoupling the monitoring logic from the application layer, the system provides a fail-safe "Heartbeat" that remains active even if the main application services encounter a deadlock.
 
 ## 🐳 Docker Details
 
