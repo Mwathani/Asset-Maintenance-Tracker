@@ -74,6 +74,12 @@ services:
             - "3000:3000"
         environment:
             - GF_SECURITY_ADMIN_PASSWORD=rooney_secure_pass
+            - GF_SMTP_ENABLED=true
+            - GF_SMTP_HOST=smtp.gmail.com:587
+            - GF_SMTP_USER=mwatahnirooney@gmail.com
+            - GF_SMTP_PASSWORD=quumumuyzfyfdqml
+            - GF_SMTP_FROM_ADDRESS=mwatahnirooney@gmail.com
+            - GF_SMTP_FROM_NAME=DLP Tracker Alerts
         networks:
             - sail
         depends_on:
