@@ -1,3 +1,5 @@
+![Security Scan](https://github.com/Mwathani/Asset-Maintenance-Tracker/actions/workflows/trivy-scan.yml/badge.svg)
+
 # DLP Asset & Maintenance Tracker 🇰🇪
 
 A Laravel-based solution built during my DLP Internship to digitize the tracking and maintenance of school ICT assets (tablets, laptops, and projectors).
