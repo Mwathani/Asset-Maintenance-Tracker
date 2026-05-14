@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class School extends Model
+{
+    // Add this array to allow these fields to be saved via ::create()
+    protected $fillable = [
+        'name',
+        'code',
+        'level',
+        'ward'
+    ];
+
+    /**
+     * A school has many devices.
+     */
+    public function devices(): HasMany
+    {
+        return $this->hasMany(Device::class);
+    }
+
+    /**
+     * A school has many users (teachers).
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+}
