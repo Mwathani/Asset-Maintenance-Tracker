@@ -1,25 +1,24 @@
-# Use the official PHP 8.3 image with Apache
-FROM php:8.3-apache
+# Use the Alpine-based PHP 8.3 image for security and small footprint
+FROM php:8.3-alpine
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
+# Install system dependencies and build tools for PHP extensions
+RUN apk add --no-cache \
     libpng-dev \
-    libjpeg-dev \
-    libfreetype6-dev \
+    libjpeg-turbo-dev \
+    freetype-dev \
     zip \
     unzip \
     git \
-    libicu-dev \
+    icu-dev \
+    libxml2-dev \
+    oniguruma-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install gd pdo pdo_mysql intl
-
-# Enable Apache mod_rewrite for Laravel routes
-RUN a2enmod rewrite
+    && docker-php-ext-install gd pdo pdo_mysql intl bcmath opcache
 
 # Set the working directory
 WORKDIR /var/www/html
 
-# Copy project files to the container
+# Copy project files
 COPY . .
 
 # Install Composer
@@ -29,7 +28,8 @@ RUN composer install --no-dev --optimize-autoloader
 # Set permissions for Laravel
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Expose port 80
-EXPOSE 80
+# Expose port 8000 (standard for PHP built-in server or Octane)
+EXPOSE 8000
 
-CMD ["apache2-foreground"]
+# Using the PHP built-in server for a lighter runtime on 4GB RAM
+CMD ["php", "-S", "0.0.0.0:8000", "-t", "public"]
