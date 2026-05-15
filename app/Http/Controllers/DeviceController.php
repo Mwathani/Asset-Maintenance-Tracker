@@ -11,14 +11,22 @@ use Illuminate\Http\RedirectResponse;
 class DeviceController extends Controller
 {
     /**
-     * Display a listing of the devices.
+     * Display a listing of the devices with Search functionality.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        // Eager load the 'school' relationship to prevent N+1 query issues 
-        // especially important for performance on your 4GB RAM hardware.
-        $devices = Device::with('school')->get(); 
-        return view('dashboard', compact('devices'));
+        $search = $request->input('search');
+
+        // Eager load 'school' and filter by serial number or type if searching
+        $devices = Device::with('school')
+            ->when($search, function ($query, $search) {
+                return $query->where('serial_number', 'like', "%{$search}%")
+                             ->orWhere('type', 'like', "%{$search}%");
+            })
+            ->latest()
+            ->get(); 
+
+        return view('dashboard', compact('devices', 'search'));
     }
 
     /**
@@ -26,7 +34,9 @@ class DeviceController extends Controller
      */
     public function create(): View
     {
-        return view('create');
+        // For the dropdown in your view
+        $schools = School::all();
+        return view('create', compact('schools'));
     }
 
     /**
@@ -34,7 +44,6 @@ class DeviceController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // 1. Force Validation to require school_id if it's in the request
         $request->validate([
             'serial_number' => 'required|unique:devices',
             'type'          => 'required',
@@ -42,26 +51,30 @@ class DeviceController extends Controller
             'school_id'     => 'required|exists:schools,id', 
         ]);
 
-        // 2. Explicitly pull from the request first, then fallback to user profile
-        // This bypasses any session logic that might be failing
-        $targetSchoolId = $request->input('school_id') ?? auth()->user()->school_id;
-
-        // 3. Prevent the NULL error before it hits the DB
-        if (!$targetSchoolId) {
-            return back()->withErrors(['school_id' => 'Could not determine the target school.'])->withInput();
-        }
-
-        Device::create([
+        $device = Device::create([
             'serial_number' => $request->serial_number,
             'type'          => $request->type,
             'assigned_to'   => $request->assigned_to,
             'status'        => 'functional',
-            'school_id'     => $targetSchoolId,
+            'school_id'     => $request->school_id,
         ]);
 
         \App\Events\DeviceUpdated::dispatch();
 
-        return redirect()->route('dashboard')->with('success', 'Device successfully registered!');
+        return redirect()->route('dashboard')->with('success', "Device {$device->serial_number} registered!");
+    }
+
+    /**
+     * Quickly toggle a device status to 'faulty' or 'functional'.
+     * This is useful for your field maintenance reports.
+     */
+    public function toggleStatus(Device $device): RedirectResponse
+    {
+        $newStatus = ($device->status === 'functional') ? 'faulty' : 'functional';
+        
+        $device->update(['status' => $newStatus]);
+
+        return back()->with('success', "Device marked as {$newStatus}.");
     }
 
     /**
@@ -69,7 +82,8 @@ class DeviceController extends Controller
      */
     public function edit(Device $device): View
     {
-        return view('edit', compact('device'));
+        $schools = School::all();
+        return view('edit', compact('device', 'schools'));
     }
 
     /**
@@ -81,7 +95,8 @@ class DeviceController extends Controller
             'serial_number' => 'required|unique:devices,serial_number,' . $device->id,
             'type'          => 'required',
             'assigned_to'   => 'required',
-            'status'        => 'required'
+            'status'        => 'required',
+            'school_id'     => 'required|exists:schools,id'
         ]);
 
         $device->update($validated);
