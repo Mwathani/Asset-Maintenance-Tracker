@@ -5,7 +5,7 @@
         </h2>
     </x-slot>
 
-    <div class="py-12" x-data="{ isNewSchool: {{ old('is_new_school', 'false') }} }">
+    <div class="py-12" x-data="deviceFormHandler()">
         <div class="max-w-xl mx-auto sm:px-6 lg:px-8">
             
             @if($errors->any())
@@ -25,7 +25,7 @@
                     <p class="text-xs text-gray-500 mt-1">Ensure device tags exactly match physical asset identification markings before submission.</p>
                 </div>
                 
-                <form action="{{ route('devices.store') }}" method="POST">
+                <form action="{{ route('devices.store') }}" method="POST" @submit.prevent="handleSubmit">
                     @csrf 
 
                     <input type="hidden" name="is_new_school" :value="isNewSchool.toString()">
@@ -41,7 +41,6 @@
                             value="{{ old('serial_number') }}"
                             placeholder="e.g. GOK-2026-DLP-12345" 
                             required
-                            x-data
                             @input="$el.value = $el.value.toUpperCase().replace(/[^A-Z0-9\-]/g, '')"
                             class="w-full font-mono text-sm border @error('serial_number') border-red-500 ring-1 ring-red-500 @else border-gray-300 focus:border-blue-500 focus:ring-blue-500 @enderror p-2.5 rounded-md outline-none transition uppercase shadow-sm" 
                         >
@@ -157,15 +156,101 @@
                         <a href="{{ route('dashboard') }}" class="text-sm font-bold text-gray-500 hover:text-gray-800 transition-colors duration-150">
                             &larr; Return to Dashboard
                         </a>
-                        <button 
-                            type="submit" 
-                            class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md hover:shadow-lg transform active:scale-95 transition-all duration-150"
-                        >
-                            Commit Asset Record
-                        </button>
+                        <div class="flex flex-col items-end space-y-2">
+                            <button 
+                                type="submit" 
+                                class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider px-6 py-3 rounded-lg shadow-md hover:shadow-lg transform active:scale-95 transition-all duration-150"
+                            >
+                                Commit Asset Record
+                            </button>
+                            <span x-text="statusMessage" :class="isOfflineMode ? 'text-amber-600' : 'text-green-600'" class="text-[10px] font-bold uppercase tracking-wider"></span>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
     </div>
+
+    <script>
+    function deviceFormHandler() {
+        return {
+            // Initial component parameters mapping old session states or defaults
+            isNewSchool: {{ old('is_new_school', 'false') }},
+            statusMessage: navigator.onLine ? 'Network State: Online' : 'Network State: Local Offline Storage Active',
+            isOfflineMode: !navigator.onLine,
+            
+            init() {
+                // Attach connection state event loops directly onto browser event systems
+                window.addEventListener('online', () => { 
+                    this.statusMessage = 'Network State: Online'; 
+                    this.isOfflineMode = false; 
+                    this.syncPendingRecords(); 
+                });
+                window.addEventListener('offline', () => { 
+                    this.statusMessage = 'Network State: Local Offline Storage Active'; 
+                    this.isOfflineMode = true; 
+                    this.isNewSchool = true; // Fallback configuration to capture fields locally safely
+                });
+            },
+
+            async handleSubmit(e) {
+                // Extract precise, clean key-value pairs out of active elements form context
+                const formData = new FormData(e.target);
+                const payload = Object.fromEntries(formData.entries());
+
+                if (!navigator.onLine) {
+                    // CRITICAL OFFLINE PIPELINE PATHWAY: Intercept and append parameters safely down to IndexedDB
+                    await db.devices.add({
+                        serial_number: payload.serial_number,
+                        type: payload.type,
+                        assigned_to: payload.assigned_to,
+                        school_id: payload.school_id || null,
+                        new_school_name: payload.new_school_name || null,
+                        new_school_code: payload.new_school_code || null,
+                        new_sub_county: payload.new_sub_county || null,
+                        new_zone: payload.new_zone || null,
+                        new_ward: payload.new_ward || null,
+                        sync_status: 'pending'
+                    });
+
+                    alert('DLP Sync Notice: Network connectivity drop caught. Record safely logged to local hardware storage. Syncing will occur automatically.');
+                    window.location.href = "{{ route('dashboard') }}";
+                } else {
+                    // STANDARD ONLINE PATHWAY: Execute safe browser submit stream directly into Laravel engine controller
+                    e.target.submit();
+                }
+            },
+
+            async syncPendingRecords() {
+                // Fetch localized schema arrays awaiting batch dispatches out of internal storage arrays
+                const pending = await db.devices.where({ sync_status: 'pending' }).toArray();
+                if (pending.length === 0) return;
+
+                console.log(`Connection heartbeat established. Dispatching ${pending.length} local inventory adjustments to the cloud database...`);
+
+                for (const record of pending) {
+                    try {
+                        const response = await fetch("{{ route('devices.store') }}", {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': window.Laravel.csrfToken, // Pull token directly out of layout config framework layout maps
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify(record)
+                        });
+
+                        if (response.ok) {
+                            // Purge successfully mirrored lines cleanly out of internal IndexedDB tables
+                            await db.devices.delete(record.local_id);
+                        }
+                    } catch (error) {
+                        console.error('System synchronization pipeline bottleneck encountered: ', error);
+                        break; // Pause loop instantly to maintain data sync continuity
+                    }
+                }
+            }
+        }
+    }
+    </script>
 </x-app-layout>

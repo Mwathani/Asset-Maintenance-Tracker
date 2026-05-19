@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Device extends Model
 {
     protected $fillable = [
+        'user_id',
         'serial_number', 
         'type', 
         'assigned_to', 
