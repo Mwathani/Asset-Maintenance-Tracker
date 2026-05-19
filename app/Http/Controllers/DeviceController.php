@@ -7,6 +7,8 @@ use App\Models\School;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class DeviceController extends Controller
 {
@@ -15,21 +17,17 @@ class DeviceController extends Controller
      */
     public function index(Request $request): View
     {
-        // 1. Get the search term from the URL query string (e.g., ?search=GOK)
         $search = $request->input('search');
 
-        // 2. Fetch devices from the database, eager loading the 'school' relationship
-        // to prevent performance issues (N+1 query problem) on limited hardware.
+        // Optimized with Eager Loading ('school') to eliminate the N+1 problem on 4GB RAM setups
         $devices = Device::with('school')
-            // The when() helper only executes the enclosed query if $search is not empty
             ->when($search, function ($query, $search) {
                 return $query->where('serial_number', 'like', "%{$search}%")
                              ->orWhere('type', 'like', "%{$search}%");
             })
-            ->latest() // Sorts items so the newest records appear at the top
+            ->latest()
             ->get(); 
 
-        // 3. Send the records and the search term back to the dashboard view
         return view('dashboard', compact('devices', 'search'));
     }
 
@@ -38,9 +36,9 @@ class DeviceController extends Controller
      */
     public function create(): View
     {
-        // Fetch all registered schools to populate the dropdown selection in the form
-        $schools = School::all();
-        return view('create', compact('schools'));
+        // Pull schools alphabetically so the dropdown selection remains intuitive for users
+        $schools = School::orderBy('name', 'asc')->get();
+        return view('devices.create', compact('schools'));
     }
 
     /**
@@ -48,58 +46,91 @@ class DeviceController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        // 1. Define custom, professional error messages for our input validation rules
+        // 1. Custom professional error messages for deep input validation
         $messages = [
-            'serial_number.regex'  => 'The serial number must contain only uppercase letters, numbers, and hyphens (e.g., GOK-2026-DLP-001).',
-            'serial_number.unique' => 'This device serial number is already registered in the system.',
+            'serial_number.regex'         => 'The serial number must contain only uppercase letters, numbers, and hyphens.',
+            'serial_number.unique'        => 'This device serial number is already registered in the system.',
+            'school_id.required_without'  => 'Please select an existing school or click "+ Register New School" to input a fresh tracking target.',
+            'new_school_name.required_without' => 'The New School Name field is required when registering a fresh institution.',
+            'new_school_code.required_without' => 'The MoE Institution Code is required when registering a fresh institution.',
         ];
 
-        // 2. Run the form validation. If it fails, Laravel automatically redirects back
-        // with the custom errors and the user's old input data.
+        // 2. Advanced conditional validation blueprint matching your crowd-sourced workflow
         $request->validate([
             'serial_number' => [
-                'required',               // Cannot be left blank
-                'string',                 // Must be valid text
-                'min:8',                  // Minimum text length of 8 characters
-                'max:24',                 // Maximum text length of 24 characters
-                'unique:devices,serial_number', // Checks the 'devices' table to prevent duplicates
-                'regex:/^[A-Z0-9\-]+$/'   // Regex: Alphanumeric characters and hyphens only
+                'required',
+                'string',
+                'min:8',
+                'max:24',
+                'unique:devices,serial_number',
+                'regex:/^[A-Z0-9\-]+$/'
             ],
-            'type'          => 'required',
-            'assigned_to'   => 'required',
-            'school_id'     => 'required|exists:schools,id', // Must match an existing primary key in 'schools' table
-        ], $messages); // <-- Passing the custom messages array as the second argument
+            'type'            => 'required|string|max:255',
+            'assigned_to'     => 'required|string|max:255',
+            
+            // Conditional Rules: school_id is required ONLY IF a new school name is not supplied
+            'school_id'       => 'required_without:new_school_name|nullable|exists:schools,id',
+            'new_school_name' => 'required_without:school_id|nullable|string|max:255',
+            'new_school_code' => 'required_without:school_id|nullable|string|max:50',
+            'new_sub_county'  => 'required_without:school_id|nullable|string|max:100',
+            'new_zone'        => 'required_without:school_id|nullable|string|max:100',
+            'new_ward'        => 'required_without:school_id|nullable|string|max:100',
+        ], $messages);
 
-        // 3. Create the database entry using mass-assignment protection overrides
-        $device = Device::create([
-            'serial_number' => $request->serial_number,
-            'type'          => $request->type,
-            'assigned_to'   => $request->assigned_to,
-            'status'        => 'functional', // New devices default to functional upon registration
-            'school_id'     => $request->school_id,
-        ]);
+        // 3. Database Transaction Shielding for structural stability
+        try {
+            $device = DB::transaction(function () use ($request) {
+                $schoolId = $request->input('school_id');
 
-        // 4. Trigger the real-time event to refresh counters instantly via WebSockets/Reverb
-        \App\Events\DeviceUpdated::dispatch();
+                // If user toggled and submitted a fresh school layout
+                if ($request->filled('new_school_name') && $request->filled('new_school_code')) {
+                    $school = School::updateOrCreate(
+                        ['code' => $request->input('new_school_code')],
+                        [
+                            'name'       => $request->input('new_school_name'),
+                            'level'      => 'primary', // fallback baseline designation
+                            'sub_county' => $request->input('new_sub_county'),
+                            'zone'       => $request->input('new_zone'),
+                            'ward'       => $request->input('new_ward'),
+                        ]
+                    );
+                    $schoolId = $school->id;
+                }
 
-        // 5. Redirect the administrator back to the dashboard with a success badge notice
-        return redirect()->route('dashboard')->with('success', "Device {$device->serial_number} registered!");
+                // Create the device tied safely to the finalized school sequence
+                return Device::create([
+                    'serial_number' => $request->input('serial_number'),
+                    'type'          => $request->input('type'),
+                    'assigned_to'   => $request->input('assigned_to'),
+                    'status'        => 'functional',
+                    'school_id'     => $schoolId,
+                ]);
+            });
+
+            // 4. Trigger WebSockets channel broadcast live refresh counter updates
+            \App\Events\DeviceUpdated::dispatch();
+
+            return redirect()->route('dashboard')->with('success', "Device {$device->serial_number} registered successfully!");
+
+        } catch (\Exception $e) {
+            // Logs out failures silently on production while safely preventing dirty data commits
+            Log::error('Device Provisioning Failed: ' . $e->getMessage());
+            return back()->withInput()->withErrors(['error' => 'An internal asset tracking execution engine error occurred. Please retry submission.']);
+        }
     }
 
     /**
      * Quickly toggle a device status to 'faulty' or 'functional'.
-     * This is useful for rapid updates during physical school site visits.
      */
     public function toggleStatus(Device $device): RedirectResponse
     {
-        // Inline conditional statement: if current status is functional, switch to faulty (and vice versa)
         $newStatus = ($device->status === 'functional') ? 'faulty' : 'functional';
-        
-        // Save the updated status attribute changes to the database
         $device->update(['status' => $newStatus]);
 
-        // Send the user back to the screen they were on before clicking the toggle button
-        return back()->with('success', "Device marked as {$newStatus}.");
+        // Broadcast stats counters via Reverb channel instantly on state changes
+        \App\Events\DeviceUpdated::dispatch();
+
+        return back()->with('success', "Device status updated to " . strtoupper($newStatus) . ".");
     }
 
     /**
@@ -107,9 +138,8 @@ class DeviceController extends Controller
      */
     public function edit(Device $device): View
     {
-        // Fetch all schools so the user can re-assign the asset location if needed during the edit
-        $schools = School::all();
-        return view('edit', compact('device', 'schools'));
+        $schools = School::orderBy('name', 'asc')->get();
+        return view('devices.edit', compact('device', 'schools'));
     }
 
     /**
@@ -117,32 +147,30 @@ class DeviceController extends Controller
      */
     public function update(Request $request, Device $device): RedirectResponse
     {
-        // 1. Define the custom, professional messages for the update action
         $messages = [
-            'serial_number.regex'  => 'The serial number must contain only uppercase letters, numbers, and hyphens (e.g., GOK-2026-DLP-001).',
+            'serial_number.regex'  => 'The serial number must contain only uppercase letters, numbers, and hyphens.',
             'serial_number.unique' => 'This device serial number is already registered in the system.',
         ];
 
-        // 2. Validate the modified inputs sent by the edit form
         $validated = $request->validate([
             'serial_number' => [
                 'required',
                 'string',
                 'min:8',
                 'max:24',
-                // Critically adds ','.$device->id to ignore this exact record's ID.
-                // This stops Laravel from breaking when you save without changing the serial number itself.
-                'unique:devices,serial_number,' . $device->id, 
+                'unique:devices,serial_number,' . $device->id, // Safe unique validation exception check
                 'regex:/^[A-Z0-9\-]+$/'
             ],
-            'type'          => 'required',
-            'assigned_to'   => 'required',
-            'status'        => 'required',
-            'school_id'     => 'required|exists:schools,id'
-        ], $messages); // <-- Passing custom messages here too
+            'type'        => 'required|string|max:255',
+            'assigned_to' => 'required|string|max:255',
+            'status'      => 'required|string|in:functional,faulty,damaged,missing',
+            'school_id'   => 'required|exists:schools,id'
+        ], $messages);
 
-        // 3. Persist the array of validated input modifications directly to the database model
         $device->update($validated);
+
+        // Notify broadcast channels of data metrics shifts
+        \App\Events\DeviceUpdated::dispatch();
 
         return redirect()->route('dashboard')->with('success', 'Device updated successfully!');
     }
@@ -152,8 +180,11 @@ class DeviceController extends Controller
      */
     public function destroy(Device $device): RedirectResponse
     {
-        // Execute a hard delete statement against the matching row item in your MySQL database
         $device->delete();
+
+        // Sync live dashboard counters upon deletion
+        \App\Events\DeviceUpdated::dispatch();
+
         return redirect()->route('dashboard')->with('success', 'Device removed from system.');
     }
 }

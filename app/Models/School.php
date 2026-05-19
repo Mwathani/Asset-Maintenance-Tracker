@@ -12,6 +12,8 @@ class School extends Model
         'name',
         'code',
         'level',
+        'sub_county',
+        'zone',
         'ward'
     ];
 

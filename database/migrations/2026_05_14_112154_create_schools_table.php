@@ -13,11 +13,12 @@ return new class extends Migration
     {
         Schema::create('schools', function (Blueprint $table) {
             $table->id();
-            // Add these four lines below:
             $table->string('name');
-            $table->string('code')->unique(); // Unique prevents duplicate school codes
+            $table->string('code')->unique();
             $table->enum('level', ['primary', 'secondary']);
             $table->string('ward');
+            $table->string('sub_county')->nullable();
+            $table->string('zone')->nullable(); 
             $table->timestamps();
         });
     }

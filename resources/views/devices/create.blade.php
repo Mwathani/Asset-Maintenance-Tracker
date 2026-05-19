@@ -5,8 +5,8 @@
         </h2>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-lg mx-auto sm:px-6 lg:px-8">
+    <div class="py-12" x-data="{ isNewSchool: {{ old('is_new_school', 'false') }} }">
+        <div class="max-w-xl mx-auto sm:px-6 lg:px-8">
             
             @if($errors->any())
                 <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded shadow-sm" role="alert">
@@ -27,6 +27,8 @@
                 
                 <form action="{{ route('devices.store') }}" method="POST">
                     @csrf 
+
+                    <input type="hidden" name="is_new_school" :value="isNewSchool.toString()">
 
                     <div class="mb-5">
                         <label for="serial_number" class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1">
@@ -72,30 +74,62 @@
                     </div>
 
                     @if(auth()->user()->is_subcounty_admin || is_null(auth()->user()->school_id))
-                        <div class="mb-5 p-4 bg-blue-50 rounded-lg border border-blue-100">
-                            <label for="school_id" class="block text-xs font-bold uppercase tracking-wider text-blue-800 mb-1">
-                                Target School Assignment
-                            </label>
-                            <select 
-                                name="school_id" 
-                                id="school_id"
-                                required 
-                                class="w-full text-sm border @error('school_id') border-red-500 @else border-blue-200 focus:border-blue-500 focus:ring-blue-500 @enderror p-2.5 rounded-md outline-none bg-white shadow-sm"
-                            >
-                                <option value="" disabled {{ old('school_id') ? '' : 'selected' }}>-- Select Receiving Institution --</option>
-                                
-                                @forelse($schools as $school)
-                                    <option value="{{ $school->id }}" {{ old('school_id') == $school->id ? 'selected' : '' }}>
-                                        {{ $school->name }} ({{ strtoupper($school->level) }})
-                                    </option>
-                                @empty
-                                    <option value="" disabled>No institutions populated. Seed database records first.</option>
-                                @endforelse
-                            </select>
-                            <p class="text-[10px] text-blue-600 mt-1.5 uppercase tracking-widest font-black">Authorized: Sub-County Administrator Elevation Active</p>
-                            @error('school_id')
-                                <p class="mt-1.5 text-xs text-red-600 font-bold tracking-tight">{{ $message }}</p>
-                            @enderror
+                        <div class="mb-5 p-5 bg-slate-50 rounded-xl border border-gray-200 transition-all duration-300">
+                            <div class="flex justify-between items-center mb-3">
+                                <label class="block text-xs font-black uppercase tracking-wider text-gray-700">
+                                    Institution Destination
+                                </label>
+                                <button type="button" @click="isNewSchool = !isNewSchool" class="text-[11px] bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-tight py-1 px-2.5 rounded shadow-sm transition">
+                                    <span x-text="isNewSchool ? '← Select From Registered List' : '+ Register New School'"></span>
+                                </button>
+                            </div>
+
+                            <div x-show="!isNewSchool" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 transform scale-95" class="space-y-1">
+                                <select 
+                                    name="school_id" 
+                                    id="school_id"
+                                    :required="!isNewSchool"
+                                    class="w-full text-sm border border-gray-300 p-2.5 rounded-md focus:border-blue-500 focus:ring-blue-500 bg-white shadow-sm"
+                                >
+                                    <option value="" disabled {{ old('school_id') ? '' : 'selected' }}>-- Select Receiving Institution --</option>
+                                    @foreach($schools as $school)
+                                        <option value="{{ $school->id }}" {{ old('school_id') == $school->id ? 'selected' : '' }}>
+                                            {{ $school->name }} ({{ $school->sub_county }} - {{ $school->zone }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <p class="text-[10px] text-gray-400 italic">Select your assigned station if it already exists on the registry network.</p>
+                            </div>
+
+                            <div x-show="isNewSchool" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 transform scale-95" class="space-y-4 border-t border-gray-200 pt-3 mt-2">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">New School Name</label>
+                                        <input type="text" name="new_school_name" value="{{ old('new_school_name') }}" :required="isNewSchool" placeholder="e.g. Kenyatta Primary" class="mt-1 block w-full rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 shadow-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">MoE Institution Code</label>
+                                        <input type="text" name="new_school_code" value="{{ old('new_school_code') }}" :required="isNewSchool" placeholder="e.g. 20260001" class="mt-1 block w-full rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 shadow-sm">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Sub-County</label>
+                                        <input type="text" name="new_sub_county" value="{{ old('new_sub_county') }}" :required="isNewSchool" placeholder="e.g. Rarieda" class="mt-1 block w-full rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 shadow-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Educational Zone</label>
+                                        <input type="text" name="new_zone" value="{{ old('new_zone') }}" :required="isNewSchool" placeholder="e.g. Rarieda West" class="mt-1 block w-full rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 shadow-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider">Electoral Ward</label>
+                                        <input type="text" name="new_ward" value="{{ old('new_ward') }}" :required="isNewSchool" placeholder="e.g. South Rarieda" class="mt-1 block w-full rounded-md border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500 shadow-sm">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="text-[9px] text-blue-600 mt-3 uppercase tracking-widest font-black">Authorized: Sub-County Administrator Elevation Active</p>
                         </div>
                     @else
                         <input type="hidden" name="school_id" value="{{ auth()->user()->school_id }}">
