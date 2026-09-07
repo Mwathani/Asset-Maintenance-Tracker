@@ -2,21 +2,25 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Device;
+use App\Models\School;
 use Illuminate\Database\Seeder;
 
 class DeviceSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        \App\Models\Device::create([
-            'serial_number' => 'DLP-TABLET-001',
-            'type' => 'Learner Tablet',
-            'assigned_to' => 'Grade 7 West',
-            'status' => 'functional'
-        ]);
+        $schools = School::all();
+
+        if ($schools->isEmpty()) {
+            return;
+        }
+
+        // Assign 8-12 devices to each existing school
+        foreach ($schools as $school) {
+            Device::factory(rand(8, 12))->create([
+                'school_id' => $school->id,
+            ]);
+        }
     }
 }
