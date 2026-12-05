@@ -14,7 +14,7 @@ class DeviceUpdated implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     /**
-     * We'll send the updated counts directly in the event 
+     * We'll send the updated counts directly in the event
      * so the frontend doesn't have to make extra API calls.
      */
     public $stats;

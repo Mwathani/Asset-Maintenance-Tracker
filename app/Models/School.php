@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class School extends Model
 {
     use HasFactory;
-    
+
     // Add this array to allow these fields to be saved via ::create()
     protected $fillable = [
         'name',
@@ -17,7 +17,7 @@ class School extends Model
         'level',
         'sub_county',
         'zone',
-        'ward'
+        'ward',
     ];
 
     /**

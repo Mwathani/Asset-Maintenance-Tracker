@@ -1,7 +1,8 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SubCountyDashboardController;
 use Illuminate\Support\Facades\Route;
 
 // =========================================================================
@@ -13,7 +14,7 @@ Route::get('/', function () {
 
 /**
  * 2. Docker Health Check Route
- * Bypasses the 'auth' middleware group entirely so container monitoring 
+ * Bypasses the 'auth' middleware group entirely so container monitoring
  * systems can ping it seamlessly to verify cluster availability.
  */
 Route::get('/health', function () {
@@ -28,23 +29,25 @@ Route::get('/health', function () {
 // 3. Protected DLP Asset Tracker Ecosystem (Authenticated Session Guard)
 // =========================================================================
 Route::middleware(['auth'])->group(function () {
-    
+
     // --- Core Device Lifecycle Management System ---
+    // Route::get('/sub-county/dashboard', [SubCountyDashboardController::class, 'index'])
+    //     ->name('sub-county.dashboard');
     Route::get('/dashboard', [DeviceController::class, 'index'])
         ->name('dashboard');
-        
+
     Route::get('/devices/create', [DeviceController::class, 'create'])
         ->name('devices.create');
-        
+
     Route::post('/devices', [DeviceController::class, 'store'])
         ->name('devices.store'); // <-- This explicitly fixes your RouteNotFoundException error!
-        
+
     Route::get('/devices/{device}/edit', [DeviceController::class, 'edit'])
         ->name('devices.edit');
-        
+
     Route::patch('/devices/{device}', [DeviceController::class, 'update'])
         ->name('devices.update'); // <-- Changed to PATCH to align cleanly with form definitions
-        
+
     Route::delete('/devices/{device}', [DeviceController::class, 'destroy'])
         ->name('devices.destroy');
 

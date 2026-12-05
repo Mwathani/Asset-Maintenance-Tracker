@@ -29,7 +29,7 @@
                     @csrf 
 
                     <input type="hidden" name="is_new_school" :value="isNewSchool.toString()">
-
+f
                     <div class="mb-5">
                         <label for="serial_number" class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1">
                             Serial Number
@@ -171,16 +171,14 @@
         </div>
     </div>
 
-    <script>
+   <script>
     function deviceFormHandler() {
         return {
-            // Initial component parameters mapping old session states or defaults
             isNewSchool: {{ old('is_new_school', 'false') }},
             statusMessage: navigator.onLine ? 'Network State: Online' : 'Network State: Local Offline Storage Active',
             isOfflineMode: !navigator.onLine,
             
             init() {
-                // Attach connection state event loops directly onto browser event systems
                 window.addEventListener('online', () => { 
                     this.statusMessage = 'Network State: Online'; 
                     this.isOfflineMode = false; 
@@ -189,17 +187,15 @@
                 window.addEventListener('offline', () => { 
                     this.statusMessage = 'Network State: Local Offline Storage Active'; 
                     this.isOfflineMode = true; 
-                    this.isNewSchool = true; // Fallback configuration to capture fields locally safely
+                    this.isNewSchool = true; 
                 });
             },
 
             async handleSubmit(e) {
-                // Extract precise, clean key-value pairs out of active elements form context
                 const formData = new FormData(e.target);
                 const payload = Object.fromEntries(formData.entries());
 
                 if (!navigator.onLine) {
-                    // CRITICAL OFFLINE PIPELINE PATHWAY: Intercept and append parameters safely down to IndexedDB
                     await db.devices.add({
                         serial_number: payload.serial_number,
                         type: payload.type,
@@ -216,13 +212,33 @@
                     alert('DLP Sync Notice: Network connectivity drop caught. Record safely logged to local hardware storage. Syncing will occur automatically.');
                     window.location.href = "{{ route('dashboard') }}";
                 } else {
-                    // STANDARD ONLINE PATHWAY: Execute safe browser submit stream directly into Laravel engine controller
-                    e.target.submit();
+                    try {
+                        const response = await fetch("{{ route('devices.store') }}", {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}',
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            window.location.href = "{{ route('dashboard') }}";
+                        } else if (response.status === 422) {
+                            const data = await response.json();
+                            alert('Validation Error: ' + Object.values(data.errors).flat().join('\n'));
+                        } else {
+                            alert('An unexpected server error occurred. Check your database connection or logs.');
+                        }
+                    } catch (error) {
+                        console.error('Submission network error:', error);
+                        alert('Network transmission failed. Please verify your connection to NeonDB.');
+                    }
                 }
             },
 
             async syncPendingRecords() {
-                // Fetch localized schema arrays awaiting batch dispatches out of internal storage arrays
                 const pending = await db.devices.where({ sync_status: 'pending' }).toArray();
                 if (pending.length === 0) return;
 
@@ -234,19 +250,18 @@
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': window.Laravel.csrfToken, // Pull token directly out of layout config framework layout maps
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}',
                                 'Accept': 'application/json'
                             },
                             body: JSON.stringify(record)
                         });
 
                         if (response.ok) {
-                            // Purge successfully mirrored lines cleanly out of internal IndexedDB tables
                             await db.devices.delete(record.local_id);
                         }
                     } catch (error) {
                         console.error('System synchronization pipeline bottleneck encountered: ', error);
-                        break; // Pause loop instantly to maintain data sync continuity
+                        break;
                     }
                 }
             }

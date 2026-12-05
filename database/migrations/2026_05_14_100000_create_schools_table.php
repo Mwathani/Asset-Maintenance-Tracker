@@ -11,12 +11,14 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('devices', function (Blueprint $table) {
+        Schema::create('schools', function (Blueprint $table) {
             $table->id();
-            $table->string('serial_number')->unique();
-            $table->string('type');
-            $table->string('assigned_to')->nullable();
-            $table->enum('status', ['functional','damaged','missing'])->default('functional');
+            $table->string('name');
+            $table->string('code')->unique();
+            $table->enum('level', ['primary', 'secondary']);
+            $table->string('ward');
+            $table->string('sub_county')->nullable();
+            $table->string('zone')->nullable();
             $table->timestamps();
         });
     }
@@ -26,6 +28,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('devices');
+        Schema::dropIfExists('schools');
     }
 };
